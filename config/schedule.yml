@@ -1,0 +1,4 @@
+ingest_poll:
+  cron: "* * * * *"            # every minute
+  class: "Ingestion::PollJob"
+  queue: "ingest"

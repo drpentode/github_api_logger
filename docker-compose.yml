@@ -1,0 +1,87 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: github_ingest
+      POSTGRES_PASSWORD: github_ingest
+      POSTGRES_DB: github_ingest_development
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U github_ingest"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s }
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["miniodata:/data"]
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on: [minio]
+    entrypoint: >
+      /bin/sh -c "
+        mc alias set local http://minio:9000 minioadmin minioadmin &&
+        mc mb -p local/avatars || true &&
+        mc anonymous set download local/avatars
+      "
+
+  web:
+    build: .
+    command: bin/rails server -b 0.0.0.0 -p 3000
+    environment: &app_env
+      DATABASE_URL: postgres://github_ingest:github_ingest@db:5432/github_ingest_development
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin
+      S3_BUCKET: avatars
+      RAILS_LOG_TO_STDOUT: "1"
+      RAILS_ENV: production
+      SECRET_KEY_BASE: fe3464dedd7117ddd3f4ec90d6cced363b80daba9ad4571d2256e79b9aef863ce8071ac77281bb12c7f1844052fa19e64a199c08846f3eee49c0c76695b9c2b5
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["3000:3000"]
+
+  worker:
+    build: .
+    command: bundle exec sidekiq -C config/sidekiq.yml
+    environment: *app_env
+    depends_on: [db, redis]
+
+  cron:
+    build: .
+    command: bundle exec sidekiq -C config/sidekiq.yml -q ingest -c 1
+    environment:
+      <<: *app_env
+      SIDEKIQ_CRON_ENABLED: "1"
+    depends_on: [db, redis]
+
+  test:
+    build: .
+    command: bin/rails db:test:prepare test
+    environment:
+      <<: *app_env
+      DATABASE_URL: postgres://github_ingest:github_ingest@db:5432/github_ingest_test
+      RAILS_ENV: test
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    profiles: ["test"]
+
+volumes:
+  pgdata:
+  miniodata:

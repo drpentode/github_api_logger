@@ -1,0 +1,6 @@
+:concurrency: 5
+:queues:
+  - [ingest, 1]
+  - [enrich, 5]
+  - [avatars, 2]
+:timeout: 25
