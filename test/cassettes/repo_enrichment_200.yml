@@ -1,0 +1,45 @@
+---
+http_interactions:
+- request:
+    method: get
+    uri: https://api.github.com/repos/octocat/Hello-World
+    body:
+      encoding: US-ASCII
+      string: ''
+    headers:
+      User-Agent:
+      - strongmind-ingest/1.0 (+contact: ops@example.com)
+      Accept:
+      - application/vnd.github+json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      Content-Type:
+      - application/json; charset=utf-8
+      X-Ratelimit-Limit:
+      - '60'
+      X-Ratelimit-Remaining:
+      - '54'
+      X-Ratelimit-Reset:
+      - '1746388800'
+      Etag:
+      - '"test-etag-repo"'
+    body:
+      encoding: UTF-8
+      string: >-
+        {
+          "id": 1296269,
+          "name": "Hello-World",
+          "full_name": "octocat/Hello-World",
+          "html_url": "https://github.com/octocat/Hello-World",
+          "url": "https://api.github.com/repos/octocat/Hello-World",
+          "description": "My first repository on GitHub!",
+          "private": false,
+          "fork": false
+        }
+  recorded_at: Sun, 03 May 2026 19:00:00 GMT
+recorded_with: VCR 6.4.0
