@@ -72,7 +72,7 @@ services:
 
   test:
     build: .
-    command: bin/rails db:test:prepare test
+    command: bash -c "bin/rails db:migrate && bin/rails db:test:prepare && bin/rails test"
     environment:
       <<: *app_env
       DATABASE_URL: postgres://github_ingest:github_ingest@db:5432/github_ingest_test

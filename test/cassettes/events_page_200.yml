@@ -1,0 +1,127 @@
+---
+http_interactions:
+- request:
+    method: get
+    uri: https://api.github.com/events
+    body:
+      encoding: US-ASCII
+      string: ''
+    headers:
+      User-Agent:
+      - strongmind-ingest/1.0 (+contact: ops@example.com)
+      Accept:
+      - application/vnd.github+json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      Content-Type:
+      - application/json; charset=utf-8
+      X-Ratelimit-Limit:
+      - '60'
+      X-Ratelimit-Remaining:
+      - '58'
+      X-Ratelimit-Reset:
+      - '1746388800'
+      Etag:
+      - '"test-etag-abc123"'
+    body:
+      encoding: UTF-8
+      string: >-
+        [
+          {
+            "id": "40000000001",
+            "type": "PushEvent",
+            "actor": {
+              "id": 1234567,
+              "login": "octocat",
+              "display_login": "octocat",
+              "gravatar_id": "",
+              "url": "https://api.github.com/users/octocat",
+              "avatar_url": "https://avatars.githubusercontent.com/u/1234567?"
+            },
+            "repo": {
+              "id": 1296269,
+              "name": "octocat/Hello-World",
+              "url": "https://api.github.com/repos/octocat/Hello-World"
+            },
+            "payload": {
+              "repository_id": 1296269,
+              "push_id": 987654321,
+              "size": 1,
+              "distinct_size": 1,
+              "ref": "refs/heads/main",
+              "head": "abc123def456abc123def456abc123def456abc1",
+              "before": "def456abc123def456abc123def456abc123def4",
+              "created": false,
+              "deleted": false,
+              "forced": false,
+              "base_ref": null,
+              "compare": "https://github.com/octocat/Hello-World/compare/def456...abc123",
+              "commits": [],
+              "head_commit": null
+            },
+            "public": true,
+            "created_at": "2026-05-03T19:00:00Z"
+          },
+          {
+            "id": "40000000002",
+            "type": "WatchEvent",
+            "actor": {
+              "id": 9999999,
+              "login": "watcher",
+              "display_login": "watcher",
+              "gravatar_id": "",
+              "url": "https://api.github.com/users/watcher",
+              "avatar_url": "https://avatars.githubusercontent.com/u/9999999?"
+            },
+            "repo": {
+              "id": 1296269,
+              "name": "octocat/Hello-World",
+              "url": "https://api.github.com/repos/octocat/Hello-World"
+            },
+            "payload": { "action": "started" },
+            "public": true,
+            "created_at": "2026-05-03T18:59:00Z"
+          },
+          {
+            "id": "40000000003",
+            "type": "PushEvent",
+            "actor": {
+              "id": 7654321,
+              "login": "monalisa",
+              "display_login": "monalisa",
+              "gravatar_id": "",
+              "url": "https://api.github.com/users/monalisa",
+              "avatar_url": "https://avatars.githubusercontent.com/u/7654321?"
+            },
+            "repo": {
+              "id": 2000001,
+              "name": "monalisa/my-repo",
+              "url": "https://api.github.com/repos/monalisa/my-repo"
+            },
+            "payload": {
+              "repository_id": 2000001,
+              "push_id": 111222333,
+              "size": 2,
+              "distinct_size": 2,
+              "ref": "refs/heads/feature",
+              "head": "eeef456abc123def456abc123def456abc123eeef",
+              "before": "fff789abc123def456abc123def456abc123fff7",
+              "created": false,
+              "deleted": false,
+              "forced": false,
+              "base_ref": null,
+              "compare": "https://github.com/monalisa/my-repo/compare/fff789...eeef456",
+              "commits": [],
+              "head_commit": null
+            },
+            "public": true,
+            "created_at": "2026-05-03T18:58:00Z"
+          }
+        ]
+  recorded_at: Sun, 03 May 2026 19:00:00 GMT
+recorded_with: VCR 6.4.0

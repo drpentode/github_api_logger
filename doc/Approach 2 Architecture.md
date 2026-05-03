@@ -352,17 +352,31 @@ class PollState < ApplicationRecord
     find_or_create_by!(name: GLOBAL)
   end
 
-  def record_poll!(etag:, last_event_id:, rate_remaining:, rate_reset_at:)
+  # Called when /events returned a 200 with new content. The caller passes
+  # the highest-seen event id so this column has exactly one source of truth.
+  def record_success!(etag:, last_event_id:, rate_remaining:, rate_reset_at:)
     update!(
-      last_etag: etag || last_etag,
-      last_seen_event_id: last_event_id || last_seen_event_id,
-      rate_remaining: rate_remaining,
-      rate_reset_at: rate_reset_at,
-      last_polled_at: Time.current
+      last_etag:          etag,
+      last_seen_event_id: last_event_id,
+      rate_remaining:     rate_remaining,
+      rate_reset_at:      rate_reset_at,
+      last_polled_at:     Time.current
+    )
+  end
+
+  # Called when /events returned a 304. Nothing new was observed, so leave
+  # last_etag and last_seen_event_id alone and only refresh telemetry.
+  def record_not_modified!(rate_remaining:, rate_reset_at:)
+    update!(
+      rate_remaining:  rate_remaining,
+      rate_reset_at:   rate_reset_at,
+      last_polled_at:  Time.current
     )
   end
 end
 ```
+
+Two methods rather than one with a `nil`-as-sentinel parameter. Each call site states its intent at the point of use, and `last_seen_event_id` has a single writer.
 
 ### 1.3 Singleton lock
 
@@ -401,43 +415,48 @@ module Ingestion
 
     def perform
       Ingestion::Lock.with do
-        state  = PollState.global
-        client = Github::Client.new
+        state    = PollState.global
+        client   = Github::Client.new
         response = client.events(etag: state.last_etag)
 
         case response.status
         when 304
           Rails.logger.info(event: "poll", outcome: "not_modified")
+          state.record_not_modified!(
+            rate_remaining: response.rate_remaining,
+            rate_reset_at:  response.rate_reset_at
+          )
         when 200
-          process_page(response.body, response, state)
+          last_event_id = process_page(response.body)
+          state.record_success!(
+            etag:           response.etag,
+            last_event_id:  last_event_id,
+            rate_remaining: response.rate_remaining,
+            rate_reset_at:  response.rate_reset_at
+          )
         else
           Rails.logger.warn(event: "poll", outcome: "unexpected_status", status: response.status)
         end
-
-        state.record_poll!(
-          etag: response.etag,
-          last_event_id: nil,
-          rate_remaining: response.rate_remaining,
-          rate_reset_at: response.rate_reset_at
-        )
       end
     end
 
     private
 
-    def process_page(events, response, state)
+    # Returns the id of the newest event on the page so the caller can persist it.
+    # Has no side effects on PollState; that is the perform method's job.
+    def process_page(events)
       pushes = events.select { |e| e["type"] == "PushEvent" }
       Rails.logger.info(event: "poll", outcome: "ok", events_seen: events.size, pushes: pushes.size)
 
-      pushes.each do |event|
-        Ingestion::Runner.persist(event)
-      end
+      pushes.each { |event| Ingestion::Runner.persist(event) }
 
-      state.last_seen_event_id = events.first&.dig("id")
+      events.first&.dig("id")
     end
   end
 end
 ```
+
+`process_page` is now a pure-ish function that returns the highest-seen id rather than mutating the in-memory `state`. The 304 and 200 branches each call the `PollState` method that matches their intent, with no sentinel arguments.
 
 ### 1.5 Runner (persist + enqueue enrichment)
 

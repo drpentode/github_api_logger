@@ -1,0 +1,43 @@
+{
+  "id": "40000000001",
+  "type": "PushEvent",
+  "actor": {
+    "id": 1234567,
+    "login": "octocat",
+    "display_login": "octocat",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/octocat",
+    "avatar_url": "https://avatars.githubusercontent.com/u/1234567?"
+  },
+  "repo": {
+    "id": 1296269,
+    "name": "octocat/Hello-World",
+    "url": "https://api.github.com/repos/octocat/Hello-World"
+  },
+  "payload": {
+    "repository_id": 1296269,
+    "push_id": 987654321,
+    "size": 1,
+    "distinct_size": 1,
+    "ref": "refs/heads/main",
+    "head": "abc123def456abc123def456abc123def456abc1",
+    "before": "def456abc123def456abc123def456abc123def4",
+    "created": false,
+    "deleted": false,
+    "forced": false,
+    "base_ref": null,
+    "compare": "https://github.com/octocat/Hello-World/compare/def456abc123...abc123def456",
+    "commits": [
+      {
+        "sha": "abc123def456abc123def456abc123def456abc1",
+        "author": { "email": "octocat@github.com", "name": "Octocat" },
+        "message": "test commit",
+        "distinct": true,
+        "url": "https://api.github.com/repos/octocat/Hello-World/commits/abc123def456abc123def456abc123def456abc1"
+      }
+    ],
+    "head_commit": null
+  },
+  "public": true,
+  "created_at": "2026-05-03T19:00:00Z"
+}

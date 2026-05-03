@@ -1,0 +1,35 @@
+---
+http_interactions:
+- request:
+    method: get
+    uri: https://api.github.com/events
+    body:
+      encoding: US-ASCII
+      string: ''
+    headers:
+      User-Agent:
+      - strongmind-ingest/1.0 (+contact: ops@example.com)
+      Accept:
+      - application/vnd.github+json
+      If-None-Match:
+      - '"test-etag-abc123"'
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+  response:
+    status:
+      code: 304
+      message: Not Modified
+    headers:
+      X-Ratelimit-Limit:
+      - '60'
+      X-Ratelimit-Remaining:
+      - '57'
+      X-Ratelimit-Reset:
+      - '1746388800'
+      Etag:
+      - '"test-etag-abc123"'
+    body:
+      encoding: UTF-8
+      string: ''
+  recorded_at: Sun, 03 May 2026 19:01:00 GMT
+recorded_with: VCR 6.4.0
