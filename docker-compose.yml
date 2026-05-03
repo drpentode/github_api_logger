@@ -70,6 +70,15 @@ services:
       SIDEKIQ_CRON_ENABLED: "1"
     depends_on: [db, redis]
 
+  ingest:
+    build: .
+    command: bin/rails runner "Ingestion::PollJob.perform_now"
+    environment: *app_env
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    profiles: ["ingest"]
+
   test:
     build: .
     command: bash -c "bin/rails db:migrate && bin/rails db:test:prepare && bin/rails test"

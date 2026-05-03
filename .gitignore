@@ -31,3 +31,6 @@
 # Ignore key files for decrypting credentials and more.
 /config/*.key
 
+# Ignore Windows Zone.Identifier alternate data stream files.
+*.Identifier
+
