@@ -85,7 +85,10 @@ services:
     environment:
       <<: *app_env
       DATABASE_URL: postgres://github_ingest:github_ingest@db:5432/github_ingest_test
+      REDIS_URL: redis://redis:6379/1
       RAILS_ENV: test
+    volumes:
+      - .:/rails
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }

@@ -38,7 +38,11 @@ module Ingestion
       pushes = events.select { |e| e["type"] == "PushEvent" }
       Rails.logger.info(event: "poll", outcome: "ok", events_seen: events.size, pushes: pushes.size)
 
-      pushes.each { |event| Ingestion::Runner.persist(event) }
+      pushes.each do |event|
+        Ingestion::Runner.persist(event)
+      rescue => e
+        Rails.logger.error(event: "persist_skipped", error: e.class.name, message: e.message, github_event_id: event["id"])
+      end
 
       state.last_seen_event_id = events.first&.dig("id")
     end
