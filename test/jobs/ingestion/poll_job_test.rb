@@ -3,6 +3,7 @@ require "test_helper"
 class Ingestion::PollJobTest < ActiveSupport::TestCase
   setup do
     Sidekiq.redis { |c| c.del(Ingestion::Lock::KEY) }
+    Sidekiq.redis { |c| c.del("github:rate_limit") }
     PollState.delete_all
     RawEvent.delete_all
     PushEvent.delete_all
@@ -30,6 +31,14 @@ class Ingestion::PollJobTest < ActiveSupport::TestCase
 
     assert_equal 2, RawEvent.count
     assert_equal 2, PushEvent.count
+  end
+
+  test "reschedules job on rate limit exceeded without raising" do
+    Sidekiq.redis { |c| c.hset("github:rate_limit", "remaining", 0, "reset_at", 1.hour.from_now.to_i) }
+
+    assert_nothing_raised { Ingestion::PollJob.perform_now }
+  ensure
+    Sidekiq.redis { |c| c.del("github:rate_limit") }
   end
 
   test "304 response skips processing and still updates poll state" do
