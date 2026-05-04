@@ -1,3 +1,5 @@
+require "prometheus/client/formats/text"
+
 PROMETHEUS = Prometheus::Client.registry
 
 POLL_SUCCESS_TOTAL     = PROMETHEUS.counter(:poll_success_total,     docstring: "Successful polls")

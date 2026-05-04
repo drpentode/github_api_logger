@@ -3,6 +3,8 @@ module Ingestion
     queue_as :ingest
 
     def perform
+      Thread.current[:correlation_id] = SecureRandom.uuid
+
       Ingestion::Lock.with do
         state    = PollState.global
         client   = Github::Client.new
@@ -10,8 +12,10 @@ module Ingestion
 
         case response.status
         when 304
+          POLL_NOT_MODIFIED_TOTAL.increment
           Rails.logger.info(event: "poll", outcome: "not_modified")
         when 200
+          POLL_SUCCESS_TOTAL.increment
           process_page(response.body, state)
         else
           Rails.logger.warn(event: "poll", outcome: "unexpected_status", status: response.status)
@@ -24,6 +28,8 @@ module Ingestion
           rate_reset_at:   response.rate_reset_at
         )
       end
+    ensure
+      Thread.current[:correlation_id] = nil
     end
 
     private

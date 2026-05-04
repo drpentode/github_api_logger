@@ -1,7 +1,9 @@
 class ApplicationJob < ActiveJob::Base
-  # Automatically retry jobs that encountered a deadlock
-  # retry_on ActiveRecord::Deadlocked
+  retry_on Faraday::TimeoutError,        wait: :polynomially_longer, attempts: 5
+  retry_on Faraday::ConnectionFailed,    wait: :polynomially_longer, attempts: 5
+  discard_on ActiveJob::DeserializationError
 
-  # Most jobs are safe to ignore if the underlying records are no longer available
-  # discard_on ActiveJob::DeserializationError
+  rescue_from Github::RateLimitExceeded do |error|
+    retry_job(wait: error.retry_at - Time.current + rand(5..15))
+  end
 end

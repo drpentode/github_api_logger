@@ -11,6 +11,8 @@ module Enrichment
       actor = Actor.find_or_initialize_by(github_id: github_id)
       return if actor.persisted? && !actor.stale?
 
+      start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
       login = login_for(github_id)
       response = Github::Client.new.fetch("https://api.github.com/users/#{login}")
       return unless response.status == 200
@@ -21,6 +23,8 @@ module Enrichment
         avatar_url:       response.body["avatar_url"],
         last_enriched_at: Time.current
       )
+    ensure
+      ENRICH_LATENCY.observe(Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) if start
     end
 
     private

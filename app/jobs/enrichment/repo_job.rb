@@ -11,6 +11,8 @@ module Enrichment
       repo = Repository.find_or_initialize_by(github_id: github_id)
       return if repo.persisted? && !repo.stale?
 
+      start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
       url = repo_url_for(github_id)
       return unless url
 
@@ -24,6 +26,8 @@ module Enrichment
         last_payload:     response.body,
         last_enriched_at: Time.current
       )
+    ensure
+      ENRICH_LATENCY.observe(Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) if start
     end
 
     private
