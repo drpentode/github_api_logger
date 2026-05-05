@@ -8,8 +8,8 @@ module Enrichment
                     lock_ttl: 1.hour.to_i
 
     def perform(github_id)
-      actor = Actor.find_or_initialize_by(github_id: github_id)
-      return if actor.persisted? && !actor.stale?
+      actor = Actor.find_by(github_id: github_id)
+      return if actor && !actor.stale?
 
       start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
@@ -17,11 +17,15 @@ module Enrichment
       response = Github::Client.new.fetch("https://api.github.com/users/#{login}")
       return unless response.status == 200
 
-      actor.update!(
-        login:            response.body["login"],
-        display_login:    response.body["name"],
-        avatar_url:       response.body["avatar_url"],
-        last_enriched_at: Time.current
+      Actor.upsert_all(
+        [{
+          github_id:        github_id,
+          login:            response.body["login"],
+          display_login:    response.body["name"],
+          avatar_url:       response.body["avatar_url"],
+          last_enriched_at: Time.current
+        }],
+        unique_by: :github_id
       )
     ensure
       ENRICH_LATENCY.observe(Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) if start
