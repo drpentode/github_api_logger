@@ -65,6 +65,10 @@ Three layers prevent redundant API calls:
 
 ### What was not modeled
 
+- No soft-delete or archival columns. Events are append-only; nothing is ever updated in `raw_events` or `push_events` after initial write.
+- No multi-tenancy. A single `poll_states` row is sufficient for polling a single unauthenticated stream.
+- No pagination cursor on `push_events`. The `recent` scope returns the newest N rows; cursor-based pagination is deferred until a concrete query volume justifies it.
+
 ---
 
 ## Idempotency & Restart Safety
@@ -95,6 +99,32 @@ Poll state (ETag, `last_polled_at`, rate limit counters) is stored in PostgreSQL
 - **Job level**: `sidekiq-unique-jobs` with `lock: :until_executed` ensures only one enrichment job per `github_id` exists in the queue at a time, so fan-out from sustained polling does not pile up.
 - **Data retention**: `raw_events` and `push_events` are append-only with no TTL. Volume growth is bounded by the GitHub event stream rate, not by re-ingestion. A retention or archival policy is deferred until query latency or storage costs justify it.
 
-- No soft-delete or archival columns. Events are append-only; nothing is ever updated in `raw_events` or `push_events` after initial write.
-- No multi-tenancy. A single `poll_states` row is sufficient for polling a single unauthenticated stream.
-- No pagination cursor on `push_events`. The `recent` scope returns the newest N rows; cursor-based pagination is deferred until a concrete query volume justifies it.
+---
+
+## Testing Strategy
+
+### Framework and tooling
+
+Minitest with `factory_bot_rails` for fixtures, VCR + WebMock for HTTP cassettes, and `sidekiq/testing` in fake mode. Tests run in a single process (`parallelize(workers: 1)`) because Sidekiq's fake queues and the shared Redis key `github:rate_limit` are global state that parallel workers would corrupt.
+
+### Test layers
+
+**Unit** (`test/models/`, `test/services/`): pure logic with no network calls. Covers `PayloadProjector` (snapshot-style golden fixture), `Actor#stale?`, model validations and unique constraints, `PollState` CRUD methods, `TokenBucket` and `RateLimitState` middleware behavior against a real Redis instance, and `Ingestion::Lock` acquire/release/crash semantics.
+
+**Job** (`test/jobs/`): each job in isolation with stubbed HTTP via VCR cassettes or WebMock stubs and a real database. Covers the full lifecycle of `PollJob`, `ActorJob`, `RepoJob`, `MirrorAvatarJob`, and `Storage::PurgeJob`.
+
+**Integration** (`test/integration/`): two suites that cut across layers. `IdempotencyTest` calls `Runner.persist` directly to verify upsert behavior. `PollJobIntegrationTest` runs `PollJob#perform` end-to-end and asserts row counts, enrichment job fan-out, and `poll_state` advancement in one place.
+
+### What was chosen and why
+
+- **VCR cassettes over live HTTP**: reproducible, fast, no rate-limit dependency. Cassettes are checked in so the suite runs offline and in CI.
+- **Real PostgreSQL for all tests**: catches constraint violations and SQL edge cases that mocks would silently pass. The test service migrates before each run.
+- **Real Redis for all tests**: `TokenBucket` and `RateLimitState` read and write Redis keys; in-memory stubs would decouple the tests from the actual coordination mechanism.
+- **`Sidekiq::Testing.fake!` globally, `.inline!` locally**: fake mode gives deterministic queue inspection for most tests. The `Storage::PurgeJob` test opts into `inline!` for the purge call only so `purge_later` executes synchronously and the avatar detachment can be asserted directly.
+- **No mocks on `Github::Client`**: the middleware stack is tested end-to-end through VCR, so a mock would skip the middleware integration and miss issues like an ETag not being threaded correctly.
+
+### What was not tested
+
+- The Prometheus metrics increment (increments happen but counter values are not asserted — the registry is process-global and would need resetting between tests).
+- Concurrent-thread safety of `Ingestion::Lock` — the lock test uses nested same-process calls, which is deterministic and catches the real contract (`NX` semantics) without the flakiness of a multi-goroutine timing test.
+- The `ConditionalGet` middleware — it is a pass-through with no logic, so there is nothing to assert beyond "it calls the next middleware," which is covered implicitly by every VCR-backed job test.
