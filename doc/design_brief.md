@@ -63,11 +63,37 @@ Three layers prevent redundant API calls:
 - Enrichment data is eventually consistent. Between the time an event is ingested and the time the enrichment job runs, `push_events.actor_github_id` has no corresponding `actors` row. This is acceptable for analysis workloads.
 - The 24-hour TTL is a fixed constant. A more sophisticated system might vary TTL by account activity, but the fixed value is simple and sufficient for the stated goal.
 
-### Idempotency by design
-
-All writes use `upsert_all` with `unique_by: :github_event_id`. Duplicate events — from overlapping poll windows, restarts, or manual re-runs — produce no new rows and no errors. There is no optimistic locking or version counter; the GitHub event ID is the natural idempotency key.
-
 ### What was not modeled
+
+---
+
+## Idempotency & Restart Safety
+
+### Duplicate event handling
+
+The natural idempotency key for this domain is `github_event_id`. All ingest writes use `upsert_all` with `unique_by: :github_event_id` rather than insert-ignore (`ON CONFLICT DO NOTHING`) so that a re-ingested event overwrites stale data rather than silently discarding it. The unique index enforces this at the database layer regardless of application-level checks.
+
+Actor and repository enrichment use the same pattern keyed on `github_id`. `upsert_all` is preferred over `find_or_create_by` + `update!` because the latter has a window where two concurrent workers can both read "not found", both attempt an insert, and one fails with a unique constraint violation. With `upsert_all`, both workers succeed — the second write overwrites the first with equivalent data and no exception is raised.
+
+**Tradeoff**: upsert-on-conflict updates `updated_at` and overwrites every enrichment field on every re-ingest. An alternative is insert-ignore (skip if already exists), which avoids the write amplification but means a partially-written row from a crashed job will never be corrected. Upsert is the safer default; insert-ignore would be appropriate if writes were provably idempotent field-by-field (e.g., immutable events).
+
+### Restart safety and resume
+
+Poll state (ETag, `last_polled_at`, rate limit counters) is stored in PostgreSQL rather than Redis. This means state survives a Redis flush and is inspectable without a Redis client. On restart, `PollJob` reads `last_etag` and sends `If-None-Match`. If the page has not changed, the server returns 304 and no work is done. If it has changed, the new events are ingested and `upsert_all` handles any overlap with rows already written in the previous run.
+
+**Tradeoff**: ETag-based resumption is coarser than a position-based cursor (e.g., storing the last-seen event ID and skipping already-ingested IDs). If the GitHub CDN discards the ETag — on a cache purge or server restart — the next poll receives a full 200 and re-processes the entire page. `upsert_all` makes this safe (no duplicate rows), but enrichment jobs are re-enqueued for every event on the page, producing redundant but harmless work. A position-based cursor would avoid this but requires tracking per-event state and comparing against it on every ingest, which adds complexity not justified at current scale.
+
+### Lock and crash recovery
+
+`Ingestion::Lock` uses Redis `SET key NX EX 90` — acquire-or-skip with a 90-second TTL. The `ensure` block releases the lock on clean exit. If the worker process is killed mid-poll, the lock auto-expires and the next scheduled run proceeds.
+
+**Tradeoff**: the 90-second window means a crashed job's partial writes sit in the database for up to 90 seconds before the next run can pick up where it left off. The partial writes are idempotent, so no corruption results, but an in-progress batch may be re-started from the beginning of the page rather than from the point of failure. This is acceptable: the GitHub public events page is small (≤30 events), so re-processing an entire page is cheap. If poll cycle latency ever consistently approached 90 seconds, the TTL should be raised to match.
+
+### Preventing unbounded growth
+
+- **Row level**: unique constraints on `github_event_id` (events tables) and `github_id` (enrichment tables) cap each entity to one row regardless of re-ingestion frequency.
+- **Job level**: `sidekiq-unique-jobs` with `lock: :until_executed` ensures only one enrichment job per `github_id` exists in the queue at a time, so fan-out from sustained polling does not pile up.
+- **Data retention**: `raw_events` and `push_events` are append-only with no TTL. Volume growth is bounded by the GitHub event stream rate, not by re-ingestion. A retention or archival policy is deferred until query latency or storage costs justify it.
 
 - No soft-delete or archival columns. Events are append-only; nothing is ever updated in `raw_events` or `push_events` after initial write.
 - No multi-tenancy. A single `poll_states` row is sufficient for polling a single unauthenticated stream.
