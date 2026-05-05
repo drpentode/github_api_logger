@@ -27,10 +27,10 @@ The cron service begins polling `https://api.github.com/events` once per minute 
 docker compose exec web bin/rails runner "Ingestion::PollJob.perform_now"
 ```
 
-Or use the one-shot ingest profile:
+Or use the one-shot ingest service:
 
 ```bash
-docker compose run --rm --profile ingest ingest
+docker compose run --rm ingest
 ```
 
 ## Run tests
