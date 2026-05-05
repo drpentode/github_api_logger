@@ -15,7 +15,7 @@ gem "faraday-net_http", "~> 3.1"
 # Background jobs
 gem "connection_pool", "~> 2.4"  # sidekiq 7.3 calls pop() positionally; connection_pool 3.x broke that
 gem "sidekiq", "~> 7.3"
-gem "sidekiq-cron", "~> 1.12"
+gem "sidekiq-cron", "~> 2.3"
 gem "sidekiq-unique-jobs", "~> 8.0"
 gem "redis", "~> 5.2"
 
