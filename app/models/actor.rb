@@ -1,4 +1,6 @@
 class Actor < ApplicationRecord
+  has_one_attached :avatar
+
   ENRICHMENT_TTL = 24.hours
 
   def stale?(now: Time.current)

@@ -17,7 +17,7 @@ module Enrichment
       response = Github::Client.new.fetch("https://api.github.com/users/#{login}")
       return unless response.status == 200
 
-      Actor.upsert_all(
+      result = Actor.upsert_all(
         [{
           github_id:        github_id,
           login:            response.body["login"],
@@ -25,8 +25,11 @@ module Enrichment
           avatar_url:       response.body["avatar_url"],
           last_enriched_at: Time.current
         }],
-        unique_by: :github_id
+        unique_by: :github_id,
+        returning: %w[id]
       )
+      actor_id = result.rows.flatten.first
+      MirrorAvatarJob.perform_later(actor_id) if response.body["avatar_url"].present?
     ensure
       ENRICH_LATENCY.observe(Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) if start
     end

@@ -3,3 +3,9 @@ ingest_poll:
   class: "Ingestion::PollJob"
   queue: "ingest"
   active_job: true
+
+storage_purge:
+  cron: "0 4 * * *"            # daily at 04:00 UTC
+  class: "Storage::PurgeJob"
+  queue: "avatars"
+  active_job: true
