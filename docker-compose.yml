@@ -8,7 +8,7 @@ services:
     ports: ["5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U github_ingest"]
+      test: ["CMD-SHELL", "pg_isready -U github_ingest -d github_ingest_development"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -49,7 +49,7 @@ services:
       S3_SECRET_ACCESS_KEY: minioadmin
       S3_BUCKET: avatars
       RAILS_LOG_TO_STDOUT: "1"
-      RAILS_ENV: production
+      RAILS_ENV: development
       SECRET_KEY_BASE: fe3464dedd7117ddd3f4ec90d6cced363b80daba9ad4571d2256e79b9aef863ce8071ac77281bb12c7f1844052fa19e64a199c08846f3eee49c0c76695b9c2b5
     depends_on:
       db: { condition: service_healthy }
