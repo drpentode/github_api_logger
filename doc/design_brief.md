@@ -6,30 +6,32 @@ The goal is an unattended service that continuously ingests GitHub public push e
 
 ## Proposed Architecture
 
-Rails 8.1 API backed by PostgreSQL and Sidekiq. A single cron job fires every minute; after each successful poll, enrichment and avatar mirroring happen asynchronously on separate queues. PostgreSQL is the system of record for all event data and poll state. Redis is ephemeral: it holds the distributed poll lock and the current rate-limit window. MinIO (S3-compatible) holds actor avatars.
+Rails 8.1 API backed by PostgreSQL and Sidekiq. A single cron job fires every minute; after each successful poll, enrichment and avatar mirroring happen asynchronously on separate queues. PostgreSQL is the system of record for all event data and poll state. Redis holds the distributed poll lock, the current rate-limit window, and the metrics counters (shared across all containers). MinIO (S3-compatible) holds actor avatars.
 
 ```
 GitHub API → PollJob (ingest queue, every minute)
                ↓ upserts raw_events + push_events
                ↓ enqueues ActorJob + RepoJob per event
-           ActorJob / RepoJob (enrich queue)
-               ↓ upserts actors + repositories
+           ActorJob (enrich queue)
+               ↓ upserts actors
                ↓ enqueues MirrorAvatarJob
+           RepoJob (enrich queue)
+               ↓ upserts repositories
            MirrorAvatarJob (avatars queue)
                ↓ downloads from CDN → uploads to S3/MinIO
            Storage::PurgeJob (daily)
-               ↓ detaches avatars for stale, inactive actors
+               ↓ purges avatars for stale, inactive actors
 ```
 
 ## Data Modeling
 
-Two-layer approach: `raw_events` stores verbatim JSONB payloads for audit and future re-projection; `push_events` stores extracted, typed columns for queryability without JSON operators. `actors` and `repositories` are enrichment tables with a 24-hour staleness TTL. Poll state (ETag, rate counters, `last_polled_at`) lives in `poll_states` rather than Redis so it survives a Redis flush and is inspectable with a SQL query.
+Two-layer approach: `raw_events` stores verbatim JSONB payloads for audit and future re-projection; `push_events` stores extracted, typed columns for queryability without JSON operators. `actors` and `repositories` are enrichment tables with a 24-hour staleness TTL. Poll state (ETag, `last_polled_at`, `rate_remaining`, `rate_reset_at`) lives in `poll_states` for durability and SQL inspectability. `RateLimitState` middleware also writes the current rate window to Redis (`github:rate_limit`) so `TokenBucket` can read it without a database query; the Redis copy is rebuilt from API response headers on the next successful call after a flush.
 
 `github_event_id` carries a unique index on both `raw_events` and `push_events`; `github_id` does the same on `actors` and `repositories`. All writes use `upsert_all` with `unique_by:` so duplicate ingestion — from a restart, a manual re-run, or a cron race — is silently collapsed at the database layer.
 
 ## Rate Limit and Durability Handling
 
-`RateLimitState` middleware writes the `x-ratelimit-remaining` and `x-ratelimit-reset` response headers to Redis after every API call. `TokenBucket` middleware reads them before every outbound call: if `remaining = 0` and `reset_at` is in the future, it raises `Github::RateLimitExceeded` before touching the network. `ApplicationJob` rescues this and calls `retry_job(wait: reset_at + jitter)`, scheduling the job at the exact reset window without burning a Sidekiq retry slot.
+`RateLimitState` middleware writes the `x-ratelimit-remaining` and `x-ratelimit-reset` response headers to Redis after every API call. `TokenBucket` middleware reads them before every outbound call: if `remaining = 0` and `reset_at` is in the future, it raises `Github::RateLimitExceeded` before touching the network. `ApplicationJob` rescues this and calls `retry_job(wait: reset_at - Time.current + jitter)`, scheduling the job at the exact reset window without burning a Sidekiq retry slot.
 
 The ETag on `/events` prevents wasteful polling: 304 responses consume no rate budget and trigger no downstream work. A 90-second Redis lock (`SET key NX EX 90`) prevents the cron service and a manual trigger from running concurrently; if a worker crashes, the lock auto-expires.
 
