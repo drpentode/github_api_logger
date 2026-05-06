@@ -13,7 +13,7 @@ Ingests GitHub public push events, enriches them with actor and repository data,
 docker compose up --build
 ```
 
-This starts six services: `web`, `worker`, `cron`, `db` (PostgreSQL), `redis`, and `minio`. The schema is prepared automatically on first boot.
+This starts seven services: `web`, `worker`, `cron`, `db` (PostgreSQL), `redis`, `minio`, and `minio-init`. `minio-init` is a one-shot container that creates the `avatars` bucket and exits. The schema is prepared automatically on first boot.
 
 The cron service begins polling `https://api.github.com/events` once per minute automatically. No authenticated token is used; the unauthenticated rate limit is 60 requests/hour.
 
@@ -104,14 +104,16 @@ Ingestion::PollJob          (cron, every minute)
     │  enqueues per-event enrichment
     ▼
 Enrichment::ActorJob        (enrich queue)
-Enrichment::RepoJob         (enrich queue)
-    │  fetches /users/:login and /repos/:owner/:repo
-    │  upserts actors and repositories
+    │  fetches /users/:login
+    │  upserts actors
     │  enqueues avatar mirror
     ▼
 MirrorAvatarJob             (avatars queue)
     │  downloads from CDN, uploads to S3/MinIO
     │  skips if upstream ETag unchanged
+Enrichment::RepoJob         (enrich queue)
+    │  fetches /repos/:owner/:repo
+    │  upserts repositories
     ▼
 Storage::PurgeJob           (daily, avatars queue)
     │  purges avatars for actors absent from recent push events
