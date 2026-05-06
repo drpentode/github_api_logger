@@ -14,7 +14,7 @@ module Enrichment
       start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       login = login_for(github_id)
-      response = Github::Client.new.fetch("https://api.github.com/users/#{login}")
+      response = Github::Client.new.fetch("https://api.github.com/users/#{CGI.escape(login)}")
       return unless response.status == 200
 
       result = Actor.upsert_all(
