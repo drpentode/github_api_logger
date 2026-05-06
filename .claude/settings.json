@@ -1,6 +1,6 @@
 {
   "env": {
-    "PATH": "/home/jeff/.rvm/gems/ruby-4.0.3@github_api_logger/bin:/home/jeff/.rvm/gems/ruby-4.0.3@global/bin:/home/jeff/.rvm/rubies/ruby-4.0.3/bin:/home/jeff/.rvm/bin:$PATH",
+    "PATH": "/home/jeff/.rvm/gems/ruby-4.0.3@github_api_logger/bin:/home/jeff/.rvm/gems/ruby-4.0.3@global/bin:/home/jeff/.rvm/rubies/ruby-4.0.3/bin:/home/jeff/.rvm/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
     "GEM_HOME": "/home/jeff/.rvm/gems/ruby-4.0.3@github_api_logger",
     "GEM_PATH": "/home/jeff/.rvm/gems/ruby-4.0.3@github_api_logger:/home/jeff/.rvm/gems/ruby-4.0.3@global",
     "RUBY_VERSION": "ruby-4.0.3",

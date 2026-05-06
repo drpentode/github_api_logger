@@ -13,21 +13,11 @@ Ingests GitHub public push events, enriches them with actor and repository data,
 docker compose up --build
 ```
 
-This starts six services: `web`, `worker`, `cron`, `db` (PostgreSQL), `redis`, and `minio`. On first boot, initialize the schema:
-
-```bash
-docker compose exec web bin/rails db:prepare
-```
+This starts six services: `web`, `worker`, `cron`, `db` (PostgreSQL), `redis`, and `minio`. The schema is prepared automatically on first boot.
 
 The cron service begins polling `https://api.github.com/events` once per minute automatically. No authenticated token is used; the unauthenticated rate limit is 60 requests/hour.
 
 ## Run ingestion manually
-
-```bash
-docker compose exec web bin/rails runner "Ingestion::PollJob.perform_now"
-```
-
-Or use the one-shot ingest service:
 
 ```bash
 docker compose run --rm ingest
@@ -67,7 +57,7 @@ curl http://localhost:3000/healthz
 
 Returns `503` if the last successful poll was more than 5 minutes ago.
 
-**Metrics** (Prometheus format):
+**Metrics** (Prometheus text format, counters backed by Redis):
 
 ```bash
 curl -s http://localhost:3000/metrics | grep poll_success_total
