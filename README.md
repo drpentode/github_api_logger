@@ -93,7 +93,7 @@ The unauthenticated GitHub rate limit (60 req/hour) applies to `/events` and enr
 
 ## Architecture overview
 
-See `doc/design_brief.md` for data modeling decisions, enrichment strategy, idempotency tradeoffs, and testing strategy.
+See the **[Design Brief](doc/design_brief.md)** for data modeling decisions, enrichment strategy, idempotency tradeoffs, and testing strategy.
 
 ```
 GitHub API
