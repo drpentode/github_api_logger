@@ -33,17 +33,23 @@ Two-layer approach: `raw_events` stores verbatim JSONB payloads for audit and fu
 
 `RateLimitState` middleware writes the `x-ratelimit-remaining` and `x-ratelimit-reset` response headers to Redis after every API call. `TokenBucket` middleware reads them before every outbound call: if `remaining = 0` and `reset_at` is in the future, it raises `Github::RateLimitExceeded` before touching the network. `ApplicationJob` rescues this and calls `retry_job(wait: reset_at - Time.current + jitter)`, scheduling the job at the exact reset window without burning a Sidekiq retry slot.
 
-The ETag on `/events` prevents wasteful polling: 304 responses consume no rate budget and trigger no downstream work. A 90-second Redis lock (`SET key NX EX 90`) prevents the cron service and a manual trigger from running concurrently; if a worker crashes, the lock auto-expires.
+The ETag on `/events` prevents wasteful polling: 304 responses consume no rate budget and trigger no downstream work.
+
+## Idempotency and Restart Safety
+
+Every write path is safe to replay. `upsert_all` with `unique_by: :github_event_id` collapses duplicate ingestion at the database layer — restarts, manual re-runs, and cron races all produce the same result. `upsert_all` was chosen over insert-ignore because it overwrites on conflict: a crashed worker that wrote a partial row will self-correct on re-run; insert-ignore would silently discard the correction.
+
+Enrichment deduplication is handled at the queue layer. `ActorJob` and `RepoJob` use `sidekiq-unique-jobs` with `lock: :until_executed, on_conflict: :reject`, so re-enqueueing the same actor or repo after an ETag miss drops the duplicate job before it reaches a worker. A 24-hour staleness TTL (`last_enriched_at`) means already-enriched actors skip the API entirely on re-run.
+
+A 90-second distributed lock (`SET key NX EX 90`) prevents the cron service and a manual trigger from running `PollJob` concurrently. If a worker crashes mid-poll, the lock auto-expires and the next scheduled run proceeds cleanly.
+
+**ETag resume vs position cursor.** ETags are the coarser option: if the CDN drops the ETag, the whole page re-processes and enrichment jobs are re-enqueued redundantly. A position-based cursor (tracking the last-seen event ID) would avoid the re-enqueue cost but requires per-event state and adds complexity not justified at this scale. The `upsert_all` guarantee makes the ETag approach safe regardless.
 
 ## Key Tradeoffs and Assumptions
 
-**Upsert over insert-ignore.** `upsert_all` overwrites on conflict rather than skipping. A crashed worker that wrote a partial row will self-correct on re-run; insert-ignore would silently discard the correction.
-
-**ETag resume vs position cursor.** ETags preserve rate budget (304 = zero cost) but are coarser: if the CDN drops the ETag, the whole page re-processes. `upsert_all` makes this safe — no duplicate rows — but enrichment jobs are re-enqueued redundantly. A position-based cursor would avoid this at the cost of per-event state tracking, which adds complexity not justified at this scale.
-
 **Eventual consistency.** Enrichment runs after ingest. Push events may reference actor/repo rows that don't exist yet; the optional `belongs_to` associations handle this. Analysis queries should account for the lag.
 
-**Unauthenticated rate limit.** At 30 push events/page with 2 enrichment calls each, a full page costs up to 61 requests — right at the 60/hour limit. `sidekiq-unique-jobs` deduplicates most enrichment calls in practice, and the TTL check means already-enriched actors skip the API entirely.
+**Unauthenticated rate limit.** At 30 push events/page with 2 enrichment calls each, a full page costs up to 61 requests — right at the 60/hour limit. In practice the deduplication and TTL described above reduce this significantly.
 
 ## Testing Strategy
 
