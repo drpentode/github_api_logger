@@ -53,7 +53,7 @@ A 90-second distributed lock (`SET key NX EX 90`) prevents the cron service and 
 
 ## Testing Strategy
 
-Minitest with VCR cassettes (reproducible, offline, rate-limit-free), real PostgreSQL and Redis (catches constraint violations and coordination bugs that mocks miss), and Sidekiq in fake mode. Four layers: unit (pure logic, no HTTP), job (VCR + real DB per job), integration (full `PollJob` lifecycle and idempotency), and model (validations, `PollState` methods, `Actor#stale?`).
+Minitest with VCR cassettes (reproducible, offline, rate-limit-free), real PostgreSQL and Redis (catches constraint violations and coordination bugs that mocks miss), and Sidekiq in fake mode. Four layers: unit (pure logic, no HTTP), job (VCR + real DB per job), integration (full `PollJob` lifecycle and idempotency), and model (validations, `PollState` methods, `Actor#stale?`). Chose to test most things since writing tests with Claude Code is trivial, the test suite takes only a few seconds to run, and all aspects of the system could be quickly tested.
 
 ## What Was Intentionally Not Built
 
