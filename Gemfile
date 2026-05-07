@@ -32,7 +32,7 @@ group :development, :test do
 end
 
 group :test do
-  gem "minitest", "~> 5.22"
+  gem "minitest", "~> 6.0"
   gem "factory_bot_rails", "~> 6.4"
   gem "vcr", "~> 6.2"
   gem "webmock", "~> 3.23"
