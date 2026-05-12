@@ -4,7 +4,7 @@ ruby "4.0.3"
 
 gem "rails", "~> 8.1.3"
 gem "pg", "~> 1.5"
-gem "puma", "~> 6.4"
+gem "puma", "~> 8.0"
 gem "bootsnap", require: false
 
 # HTTP client for GitHub API
