@@ -20,7 +20,7 @@ gem "sidekiq-unique-jobs", "~> 8.0"
 gem "redis", "~> 5.2"
 
 # Object storage (S3 API; talks to MinIO in dev)
-gem "aws-sdk-s3", "~> 1.150", require: false
+gem "aws-sdk-s3", "~> 1.223", require: false
 
 # Observability
 gem "lograge", "~> 0.14"
