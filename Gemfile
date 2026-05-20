@@ -8,7 +8,7 @@ gem "puma", "~> 6.4"
 gem "bootsnap", require: false
 
 # HTTP client for GitHub API
-gem "faraday", "~> 2.9"
+gem "faraday", "~> 2.14"
 gem "faraday-retry", "~> 2.2"
 gem "faraday-net_http", "~> 3.1"
 
