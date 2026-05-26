@@ -10,7 +10,7 @@ gem "bootsnap", require: false
 # HTTP client for GitHub API
 gem "faraday", "~> 2.9"
 gem "faraday-retry", "~> 2.2"
-gem "faraday-net_http", "~> 3.1"
+gem "faraday-net_http", "~> 3.4"
 
 # Background jobs
 gem "connection_pool", "~> 2.4"  # sidekiq 7.3 calls pop() positionally; connection_pool 3.x broke that
