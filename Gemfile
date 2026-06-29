@@ -36,5 +36,5 @@ group :test do
   gem "factory_bot_rails", "~> 6.4"
   gem "vcr", "~> 6.2"
   gem "webmock", "~> 3.23"
-  gem "mocha", "~> 2.4"
+  gem "mocha", "~> 3.1"
 end
